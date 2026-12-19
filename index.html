@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#07061a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="format-detection" content="telephone=no">
+  <title>标准物质智慧管理平台 · 移动端</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./mobile.css?v=20261220b">
+</head>
+<body>
+  <div id="app" class="app-root">
+    <div class="boot">
+      <div class="spinner"></div>
+      <div>正在载入移动端…</div>
+    </div>
+  </div>
+  <div id="toast" class="toast" style="display:none"></div>
+  <div id="overlay" class="overlay" style="display:none"></div>
+  <noscript>请开启浏览器 JavaScript 后使用移动端演示页面。</noscript>
+  <script>
+    window.__MOBILE_ENTRY__ = 'https://dehon86.github.io/rmms-showcase/';
+    window.__API_BASE__ = 'https://web-production-adef33db.up.railway.app';
+  </script>
+  <script src="./app.js?v=20261220b"></script>
+</body>
+</html>

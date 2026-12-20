@@ -306,7 +306,6 @@
   function tabbar(active) {
     var tabs = [
       { k: 'dashboard', icon: '⌂', text: '工作台' },
-      { k: 'standards', icon: '⬡', text: '档案' },
       { k: 'inbound', icon: '⇪', text: '入库' },
       { k: 'alerts', icon: '⚠', text: '预警' },
       { k: 'profile', icon: '☰', text: '我的' }
@@ -536,33 +535,8 @@
     }
     quick.push({ nav: '#/stats', ic: '◫', tone: 'blue', tx: '统计分析' });
     quick.push({ nav: '#/tasks', ic: '≡', tone: 'purple', tx: '任务记录' });
-    quick.push({ nav: '#/standards', ic: '⬡', tone: 'cyan', tx: '标准物质' });
+    quick.push({ nav: '#/standards', ic: '⬡', tone: 'cyan', tx: '档案管理' });
     quick.push({ nav: '#/alerts', ic: '⚠', tone: 'pink', tx: '预警中心' });
-
-    var alerts = (d.recent_alerts || []).map(function (a) {
-      var tone = a.level === 'RED' ? 'danger' : 'warn';
-      return '<div class="alert-item"><div class="alert-dot ' + tone + '"></div><div class="grow">' +
-        '<div class="alert-msg">' + MP.esc(a.message) + '</div>' +
-        '<div class="sub">' + MP.esc(a.type_label || MP.alertType(a.type)) + ' · ' + MP.fmtTime(a.created_at) + '</div>' +
-        '</div></div>';
-    }).join('');
-
-    var tasks = (d.recent_tasks || []).map(function (t) {
-      return '<div class="list-row" data-nav="#/task/' + t.id + '"><div class="grow">' +
-        '<div class="strong num">' + MP.esc(t.task_no) + '</div>' +
-        '<div class="sub ellipsis">' + MP.esc(t.project_name) + '</div></div>' +
-        '<span class="sub num">' + MP.fmtTime(t.issued_at || t.created_at) + '</span></div>';
-    }).join('');
-
-    var inbounds = (d.recent_inbounds || []).map(function (x) {
-      return '<div class="list-row" style="align-items:flex-start"><div class="grow">' +
-        '<div class="row between"><span class="strong">' + MP.esc(x.code) + '</span>' +
-        '<span class="num">' + MP.fmtQty(x.qty) + ' ' + MP.esc(x.unit) + '</span></div>' +
-        '<div class="sub ellipsis">' + MP.esc(x.name) + '</div>' +
-        '<div class="sub">入库人员 ' + MP.esc(x.operator_name || '—') + '</div>' +
-        '<div class="sub mono">批次 ' + MP.esc(x.batch_no) + ' · ' + MP.esc(x.location || '—') +
-        ' · ' + MP.fmtTime(x.created_at) + '</div></div></div>';
-    }).join('');
 
     return '<div class="card mt"><div class="section-title">快捷操作</div><div class="quick-grid">' +
       quick.map(function (q) {
@@ -591,15 +565,7 @@
           }).join(' · ') + '</div></div>' +
           '<span class="badge danger">×' + d.urge_notice_total + '</span></div>' +
           '<div class="sub" style="margin-top:8px">点击查看并按物质标记处理</div></div>'
-        : '') +
-      '<div class="card mt"><div class="card-head"><div class="section-title">近期预警</div>' +
-      '<span class="link" data-nav="#/alerts">查看全部 ›</span></div>' +
-      (alerts || MP.emptyBlock('当前没有需要处理的预警', '✓')) + '</div>' +
-      '<div class="card mt"><div class="card-head"><div class="section-title">最近领用任务</div>' +
-      '<span class="link" data-nav="#/tasks">查看全部 ›</span></div>' +
-      (tasks || MP.emptyBlock('还没有领用记录', '≡')) + '</div>' +
-      '<div class="card mt"><div class="section-title" style="margin-bottom:8px">最近入库</div>' +
-      (inbounds || MP.emptyBlock('暂无入库记录', '⇪')) + '</div>';
+        : '');
   }
 
   /* ---------------- 标准物质档案 ---------------- */
@@ -611,7 +577,7 @@
         return '<div class="chip ' + (on ? 'on' : '') + '" data-act="std-chip" data-group="' + group +
           '" data-k="' + k + '">' + text + '</div>';
       }
-      return MP.shellTab('standards',
+      return MP.shellBack('档案管理',
         '<div class="hero">' +
         '<div class="eyebrow">ARCHIVE · 标准物质档案</div>' +
         '<div class="hero-title">标准物质<span class="accent">档案</span></div>' +

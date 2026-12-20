@@ -577,6 +577,15 @@
       '<div class="summary-divider"></div>' +
       '<div class="summary-item"><div class="summary-num num">' + MP.esc(c.total || 0) + '</div><div class="sub">待处理预警</div></div>' +
       '</div></div>' +
+      (MP.canManage() && Number(d.urge_notice_total || 0) > 0
+        ? '<div class="card mt" data-nav="#/restock"><div class="row between"><div class="grow">' +
+          '<div class="section-title">催补货通知</div>' +
+          '<div class="sub">' + (d.urge_notices || []).slice(0, 3).map(function (g) {
+            return MP.esc(g.code) + ' ×' + g.count + '人';
+          }).join(' · ') + '</div></div>' +
+          '<span class="badge danger">×' + d.urge_notice_total + '</span></div>' +
+          '<div class="sub" style="margin-top:8px">点击查看并按物质标记处理</div></div>'
+        : '') +
       '<div class="card mt"><div class="section-title">快捷操作</div><div class="quick-grid">' +
       quick.map(function (q) {
         return '<div class="quick" data-nav="' + q.nav + '">' +
@@ -778,6 +787,12 @@
       (s.nearest_expiry ? '<div class="foot-line"><span class="sub">最近到期 ' + MP.esc(s.nearest_expiry) +
         ' · 批次 ' + MP.esc(s.nearest_batch_no || '') + '</span><span class="foot-days">' +
         MP.daysText(s.nearest_days_left) + '</span></div>' : '') +
+      ((d.can_urge && Number(s.available_qty) <= 0)
+        ? (d.urged
+          ? '<div class="row" style="margin-top:10px"><span class="badge warn">已上报催补货</span></div>'
+          : '<div class="row" style="margin-top:10px"><span class="btn sm primary" data-act="urge" data-id="' +
+            s.id + '">上报催补货</span></div>')
+        : '') +
       '</div>' +
       '<div class="card mt"><div class="section-title">批次与效期</div>' +
       (batches || MP.emptyBlock('暂无批次', '⬡')) + '</div>' +
@@ -910,6 +925,7 @@
         menus.push({ nav: '#/assistant', ic: '✦', tone: 'pink', t: 'AI 智能助手', s: '问库存 · 查用量 · 办理' });
       }
       if (MP.canManage()) {
+        menus.push({ nav: '#/restock', ic: '⚑', tone: 'pink', t: '催补货通知', s: '缺货上报 · 按物质聚合' });
         menus.push({ nav: '#/system', ic: '⚙', tone: 'purple', t: '系统设置', s: '预警参数 · 设备 · 用户 · 留痕' });
       }
       return MP.shellTab('profile',
@@ -935,6 +951,72 @@
         '<button class="btn danger block mt" data-act="logout">退出登录</button>');
     },
     mount: function () {}
+  };
+
+  /* ---------------- 催补货通知 ---------------- */
+  MP.routes.restock = {
+    render: function () {
+      return MP.shellBack('催补货通知', '<div id="restock-body">' + MP.loadingBlock() + '</div>');
+    },
+    mount: function () {
+      var body = document.getElementById('restock-body');
+      MP.api('/api/restock-notices').then(function (d) {
+        body.innerHTML = restockBody(d);
+      }).catch(function (err) {
+        body.innerHTML = MP.errorBlock(err.message);
+      });
+    }
+  };
+
+  function restockBody(d) {
+    var items = d.items || [];
+    if (!items.length) {
+      return '<div class="card">' + MP.emptyBlock('当前没有催补货通知', '✓') + '</div>';
+    }
+    return '<div class="count-tip">共 ' + items.length + ' 种待处理</div>' + items.map(function (g) {
+      return '<div class="card">' +
+        '<div class="row between"><div class="grow">' +
+        '<div class="std-code num">' + MP.esc(g.code) + '</div>' +
+        '<div class="std-name">' + MP.esc(g.name) + '</div></div>' +
+        MP.badge('×' + g.count + '人', 'danger') + '</div>' +
+        '<div class="sub" style="margin-top:6px">可用 ' + MP.fmtQty(g.available_qty) + ' ' +
+        MP.esc(g.unit) + ' · ' + (g.is_out ? '缺货' : '已补货') + '</div>' +
+        '<div class="sub">催办：' + MP.esc((g.user_names || []).join('、')) + '</div>' +
+        '<div class="sub num">最近 ' + MP.fmtTime(g.latest_at) + '</div>' +
+        '<div class="row gap-sm" style="margin-top:10px">' +
+        '<span class="btn sm ghost" data-nav="#/standard/' + g.standard_id + '">查看档案</span>' +
+        '<span class="btn sm primary" data-act="restock-resolve" data-id="' + g.standard_id +
+        '" data-name="' + MP.esc(g.name) + '">标记已处理</span></div></div>';
+    }).join('');
+  }
+
+  MP.actions['restock-resolve'] = async function (el) {
+    var name = el.getAttribute('data-name') || '';
+    var ok = await MP.confirmBox({
+      title: '标记已处理',
+      body: '确认将「' + name + '」的催补货通知标记为已处理？',
+      confirmText: '确认处理'
+    });
+    if (!ok) return;
+    try {
+      await MP.api('/api/restock-notices/' + el.getAttribute('data-id') + '/resolve',
+        { method: 'POST', body: {} });
+      MP.toast('已标记处理');
+      MP.render();
+    } catch (err) {
+      MP.toast(err.message || '操作失败');
+    }
+  };
+
+  MP.actions.urge = async function (el) {
+    try {
+      await MP.api('/api/standards/' + el.getAttribute('data-id') + '/urge',
+        { method: 'POST', body: {} });
+      MP.toast('已上报催补货');
+      MP.render();
+    } catch (err) {
+      MP.toast(err.message || '上报失败');
+    }
   };
 
   MP.actions.logout = async function () {

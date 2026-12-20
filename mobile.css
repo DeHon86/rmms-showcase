@@ -493,3 +493,25 @@ table.tbl td { border-bottom-color: rgba(31, 38, 61, .07); }
 .quick-ic { width: 52px; height: 52px; border-radius: 16px; font-size: 22px; flex: 0 0 auto; }
 .quick-tx { font-size: 14px; font-weight: 700; color: var(--text); text-align: left; }
 .quick-grid .quick:last-child:nth-child(odd) { grid-column: 1 / -1; }
+
+/* 分页 */
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(31, 38, 61, .07);
+}
+.pager-btn {
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--text-2);
+  font-size: 12.5px;
+  box-shadow: 0 3px 10px rgba(52, 64, 110, .05);
+}
+.pager-btn.disabled { opacity: .4; pointer-events: none; }
+.pager-info { color: var(--text-3); font-size: 12px; white-space: nowrap; }

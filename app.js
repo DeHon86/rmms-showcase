@@ -307,6 +307,7 @@
     var tabs = [
       { k: 'dashboard', icon: '⌂', text: '工作台' },
       { k: 'inbound', icon: '⇪', text: '入库' },
+      { k: 'issue', icon: '⇥', text: '出库' },
       { k: 'alerts', icon: '⚠', text: '预警' },
       { k: 'profile', icon: '☰', text: '我的' }
     ];
@@ -326,6 +327,41 @@
       '<div class="bar-title">' + MP.esc(title) + '</div>' +
       '<div class="bar-extra">' + (extra || '') + '</div></div>' +
       '<div class="page">' + content + '</div>';
+  };
+
+  /* ---------------- 分页 ---------------- */
+  MP.ui = MP.ui || {};
+  MP.pagers = MP.pagers || {};
+  MP.pageSlice = function (items, page, per) {
+    per = per || 10;
+    items = items || [];
+    var pages = Math.max(1, Math.ceil(items.length / per));
+    var p = Math.min(Math.max(1, Number(page) || 1), pages);
+    return {
+      items: items.slice((p - 1) * per, p * per),
+      page: p, pages: pages, total: items.length, per: per
+    };
+  };
+  MP.pager = function (key, page, total, per) {
+    per = per || 10;
+    if (total <= per) return '';
+    var pages = Math.max(1, Math.ceil(total / per));
+    var p = Math.min(Math.max(1, Number(page) || 1), pages);
+    return '<div class="pager">' +
+      '<span class="pager-btn' + (p <= 1 ? ' disabled' : '') +
+      '" data-act="pager" data-key="' + key + '" data-page="' + (p - 1) + '">上一页</span>' +
+      '<span class="pager-info">' + p + ' / ' + pages + ' 页 · 共 ' + total + ' 条</span>' +
+      '<span class="pager-btn' + (p >= pages ? ' disabled' : '') +
+      '" data-act="pager" data-key="' + key + '" data-page="' + (p + 1) + '">下一页</span>' +
+      '</div>';
+  };
+  MP.actions.pager = function (el) {
+    var key = el.getAttribute('data-key');
+    var page = Number(el.getAttribute('data-page')) || 1;
+    if (MP.ui[key] === page) return;
+    MP.ui[key] = page;
+    var fn = MP.pagers[key];
+    if (fn) fn();
   };
 
   MP.mapWebPath = function (url) {
@@ -527,7 +563,7 @@
     var quick = [];
     if (MP.canWrite()) {
       quick.push({ nav: '#/inbound', ic: '⇪', tone: 'blue', tx: '证书入库' });
-      quick.push({ nav: '#/issue', ic: '⛃', tone: 'purple', tx: '任务领用' });
+      quick.push({ nav: '#/issue', ic: '⛃', tone: 'purple', tx: '任务出库' });
       quick.push({ nav: '#/returns', ic: '↩', tone: 'cyan', tx: '已开封回库' });
     }
     if (!MP.isStaticHosted) {
@@ -595,9 +631,12 @@
         '<div id="std-list">' + MP.loadingBlock() + '</div>');
     },
     mount: function () {
+      MP.ui.std = 1;
+      MP.pagers.std = renderStdList;
       var input = document.getElementById('std-q');
       input.addEventListener('input', function () {
         MP.filters.stdQ = this.value;
+        MP.ui.std = 1;
         renderStdList();
       });
       var list = document.getElementById('std-list');
@@ -634,7 +673,9 @@
       list.innerHTML = '<div class="card">' + MP.emptyBlock('没有匹配的标准物质') + '</div>';
       return;
     }
-    list.innerHTML = '<div class="count-tip">共 ' + items.length + ' 种</div>' + items.map(function (x) {
+    var pg = MP.pageSlice(items, MP.ui.std, 10);
+    list.innerHTML = '<div class="count-tip">共 ' + items.length + ' 种 · 第 ' + pg.page + ' / ' +
+      pg.pages + ' 页</div>' + pg.items.map(function (x) {
       var sb = MP.STOCK_STATUS[x.stock_status] || { text: x.stock_status || '—', tone: 'gray' };
       var nearest = x.nearest_expiry
         ? '<div class="foot-line"><span class="sub">最近到期 ' + MP.esc(x.nearest_expiry) +
@@ -660,7 +701,7 @@
         (Number(x.expired_stock_qty) > 0 ? MP.badge('过期 ' + MP.fmtQty(x.expired_stock_qty) + x.unit, 'danger') : '') +
         (!(Number(x.unopened_qty) > 0) && !(Number(x.opened_qty) > 0) ? MP.badge('无库存', 'gray') : '') +
         '</div></div></div>';
-    }).join('');
+    }).join('') + MP.pager('std', pg.page, items.length, 10);
   }
 
   MP.actions['std-chip'] = function (el) {
@@ -885,7 +926,7 @@
         { nav: '#/stats', ic: '◫', tone: 'blue', t: '统计分析', s: '库存 / 用量 / 采购建议' },
         { nav: '#/tasks', ic: '≡', tone: 'purple', t: '任务记录', s: '历次领用与明细' },
         { nav: '#/returns', ic: '↩', tone: 'cyan', t: '已开封回库', s: '剩余物登记回库' },
-        { nav: '#/issue', ic: '⛃', tone: 'blue', t: '任务领用', s: '按项目领用扣减' }
+        { nav: '#/issue', ic: '⛃', tone: 'blue', t: '任务出库', s: '按项目领用扣减' }
       ];
       if (!MP.isStaticHosted) {
         menus.push({ nav: '#/assistant', ic: '✦', tone: 'pink', t: 'AI 智能助手', s: '问库存 · 查用量 · 办理' });
@@ -1300,7 +1341,11 @@
   /* ================= 任务领用 ================= */
   MP.routes.issue = {
     render: function () {
-      return MP.shellBack('任务领用', '<div id="issue-body">' + MP.loadingBlock() + '</div>');
+      return MP.shellTab('issue',
+        '<div class="hero"><div class="eyebrow">ISSUE · 任务出库</div>' +
+        '<div class="hero-title">任务<span class="accent">出库</span></div>' +
+        '<div class="hero-sub">按检定项目领用标准物质并生成任务</div></div>' +
+        '<div id="issue-body">' + MP.loadingBlock() + '</div>');
     },
     mount: function (route) {
       var body = document.getElementById('issue-body');
@@ -1319,7 +1364,8 @@
         if (wantId) {
           projects.forEach(function (p, i) { if (p.id === wantId) idx = i; });
         }
-        MP.data.issue = { projects: projects, idx: idx, check: null };
+        MP.data.issue = { projects: projects, idx: idx, check: null, qty: {} };
+        MP.ui.issue = 1;
         body.innerHTML = issueShell(projects, idx);
         document.getElementById('project-select').addEventListener('change', function () {
           var i = Number(this.value) || 0;
@@ -1350,16 +1396,39 @@
     box.innerHTML = MP.loadingBlock();
     MP.api('/api/projects/' + pid + '/check').then(function (c) {
       MP.data.issue.check = c;
-      box.innerHTML = issueCheckHtml(c);
-      var form = document.getElementById('issue-form');
-      if (form) form.addEventListener('submit', submitIssue);
+      MP.ui.issue = 1;
+      initIssueQty(c);
+      renderIssueCheck();
     }).catch(function (err) {
       box.innerHTML = MP.errorBlock(err.message);
     });
   }
 
+  function initIssueQty(c) {
+    var qty = (MP.data.issue.qty = MP.data.issue.qty || {});
+    (c.requirements || []).forEach(function (r) {
+      if (qty[r.standard_id] === undefined) qty[r.standard_id] = Number(r.default_qty) || 0;
+    });
+  }
+
+  function renderIssueCheck() {
+    var box = document.getElementById('issue-check');
+    var c = MP.data.issue && MP.data.issue.check;
+    if (!box || !c) return;
+    box.innerHTML = issueCheckHtml(c);
+    var form = document.getElementById('issue-form');
+    if (form) form.addEventListener('submit', submitIssue);
+    box.querySelectorAll('[data-issue-qty]').forEach(function (el) {
+      el.addEventListener('input', function () {
+        MP.data.issue.qty[this.getAttribute('data-issue-qty')] = Number(this.value) || 0;
+      });
+    });
+  }
+  MP.pagers.issue = renderIssueCheck;
+
   function issueCheckHtml(c) {
     var reqs = c.requirements || [];
+    var pg = MP.pageSlice(reqs, MP.ui.issue, 10);
     var eqs = c.equipment || [];
     var proj = c.project || {};
     return '<div class="card">' +
@@ -1367,7 +1436,7 @@
       (c.can_issue ? MP.badge('可领用', 'ok') : MP.badge('库存或设备不足', 'warn')) + '</div>' +
       (proj.description ? '<div class="sub">' + MP.esc(proj.description) + '</div>' : '') +
       '<form id="issue-form" style="margin-top:12px">' +
-      reqs.map(function (r) {
+      pg.items.map(function (r) {
         return '<div class="task-line" style="align-items:flex-start"><div class="grow">' +
           '<div class="strong">' + MP.esc(r.name) + '</div>' +
           '<div class="sub mono">' + MP.esc(r.code) + (r.spec ? ' · ' + MP.esc(r.spec) : '') + '</div>' +
@@ -1377,8 +1446,10 @@
           (r.sufficient ? '' : '<div class="sub danger-text">库存不足</div>') +
           '</div>' +
           '<input class="input" style="width:78px;height:38px;text-align:center" type="number" inputmode="decimal" min="0" step="any" id="qty-' +
-          r.standard_id + '" value="' + MP.fmtQty(r.default_qty) + '"></div>';
-      }).join('') +
+          r.standard_id + '" data-issue-qty="' + r.standard_id + '" value="' +
+          MP.fmtQty(MP.data.issue.qty[r.standard_id] !== undefined ? MP.data.issue.qty[r.standard_id] : r.default_qty) +
+          '"></div>';
+      }).join('') + MP.pager('issue', pg.page, reqs.length, 10) +
       (eqs.length ? '<div class="divider"></div><div class="section-title" style="margin-bottom:8px">配套设备</div>' +
         eqs.map(function (e) {
           var st = MP.EQUIP_STATUS[e.status] || { text: e.status || '—', tone: 'gray' };
@@ -1400,9 +1471,9 @@
     var c = MP.data.issue && MP.data.issue.check;
     if (!c) return;
     var lines = [];
+    var qtyMap = MP.data.issue.qty || {};
     (c.requirements || []).forEach(function (r) {
-      var el = document.getElementById('qty-' + r.standard_id);
-      var qty = Number(el && el.value);
+      var qty = Number(qtyMap[r.standard_id]);
       if (qty > 0) lines.push({ standard_id: r.standard_id, qty: qty });
     });
     var errEl = document.getElementById('issue-error');
@@ -1434,6 +1505,8 @@
       return MP.shellBack('已开封回库', '<div id="returns-body">' + MP.loadingBlock() + '</div>');
     },
     mount: function (route) {
+      MP.ui.ret = 1;
+      MP.ui.retRecent = 1;
       var body = document.getElementById('returns-body');
       MP.api('/api/returns').then(function (d) {
         MP.data.returns = { items: d.returnable || [], recent: d.recent_returns || [], selected: null };
@@ -1470,7 +1543,8 @@
         '<div class="row gap"><button class="btn ghost" type="button" data-act="ret-cancel">取消</button>' +
         '<button class="btn primary grow" type="submit">确认回库</button></div></form></div>';
     }
-    var list = d.items.map(function (b) {
+    var pg = MP.pageSlice(d.items, MP.ui.ret, 10);
+    var list = pg.items.map(function (b) {
       return '<div class="task-line"><div class="grow">' +
         '<div class="row between"><span class="strong">' + MP.esc(b.code) + '</span>' +
         MP.validityBadge(b.validity) + '</div>' +
@@ -1479,15 +1553,16 @@
         ' · 当前 ' + MP.fmtQty(b.current_qty) + ' · ' + MP.daysText(b.days_left) + '</div>' +
         '<div class="sub">位置 ' + MP.esc(b.location || '—') + '</div>' +
         '</div><span class="btn sm ghost" data-act="ret-open" data-id="' + b.id + '">回库</span></div>';
-    }).join('');
-    var recent = d.recent.map(function (r) {
+    }).join('') + MP.pager('ret', pg.page, d.items.length, 10);
+    var pgR = MP.pageSlice(d.recent, MP.ui.retRecent, 10);
+    var recent = pgR.items.map(function (r) {
       return '<div class="task-line"><div class="grow">' +
         '<div class="row between"><span class="strong">' + MP.esc(r.code) + '</span>' +
         '<span class="num">' + MP.fmtQty(r.qty) + ' ' + MP.esc(r.unit) + '</span></div>' +
         '<div class="sub">批次 ' + MP.esc(r.batch_no) + ' · ' + MP.esc(r.operator_name || '—') + '</div>' +
         '<div class="sub">' + MP.esc(r.note || '—') + ' · ' + MP.fmtTime(r.created_at) + '</div>' +
         '</div></div>';
-    }).join('');
+    }).join('') + MP.pager('retRecent', pgR.page, d.recent.length, 10);
     return form +
       '<div class="card mt"><div class="section-title">可回库批次</div>' +
       (list || MP.emptyBlock('暂无可回库批次', '↩')) + '</div>' +
@@ -1506,6 +1581,8 @@
     body.innerHTML = returnsBody();
     bindReturns();
   }
+  MP.pagers.ret = rerenderReturns;
+  MP.pagers.retRecent = rerenderReturns;
 
   MP.actions['ret-open'] = function (el) {
     var id = Number(el.getAttribute('data-id'));
@@ -1560,30 +1637,40 @@
       return MP.shellBack('任务记录', '<div id="tasks-body">' + MP.loadingBlock() + '</div>');
     },
     mount: function () {
+      MP.ui.tasks = 1;
       var body = document.getElementById('tasks-body');
       MP.api('/api/tasks').then(function (d) {
-        var items = d.items || [];
-        if (!items.length) {
-          body.innerHTML = '<div class="card">' + MP.emptyBlock('还没有领用任务', '≡') + '</div>';
-          return;
-        }
-        body.innerHTML = items.map(function (t) {
-          var lines = t.lines || [];
-          return '<div class="card" style="margin-bottom:10px" data-nav="#/task/' + t.id + '">' +
-            '<div class="row between"><span class="task-no num strong">' + MP.esc(t.task_no) + '</span>' +
-            MP.badge(t.status_label || t.status, t.status === 'ISSUED' ? 'ok' : 'gray') + '</div>' +
-            '<div class="sub" style="margin-top:4px">' + MP.esc(t.project_name) + '</div>' +
-            '<div class="sub" style="margin-top:2px">' + lines.length + ' 项 · ' +
-            MP.esc(lines.map(function (l) { return l.code; }).join('、')) + '</div>' +
-            '<div class="row between" style="margin-top:6px"><span class="sub">' +
-            MP.esc(t.operator_name || '—') + '</span><span class="sub num">' +
-            MP.fmtTime(t.issued_at || t.created_at) + '</span></div></div>';
-        }).join('');
+        MP.data.tasks = d.items || [];
+        renderTasks();
       }).catch(function (err) {
         body.innerHTML = MP.errorBlock(err.message);
       });
     }
   };
+
+  function renderTasks() {
+    var body = document.getElementById('tasks-body');
+    if (!body) return;
+    var items = MP.data.tasks || [];
+    if (!items.length) {
+      body.innerHTML = '<div class="card">' + MP.emptyBlock('还没有领用任务', '≡') + '</div>';
+      return;
+    }
+    var pg = MP.pageSlice(items, MP.ui.tasks, 10);
+    body.innerHTML = pg.items.map(function (t) {
+      var lines = t.lines || [];
+      return '<div class="card" style="margin-bottom:10px" data-nav="#/task/' + t.id + '">' +
+        '<div class="row between"><span class="task-no num strong">' + MP.esc(t.task_no) + '</span>' +
+        MP.badge(t.status_label || t.status, t.status === 'ISSUED' ? 'ok' : 'gray') + '</div>' +
+        '<div class="sub" style="margin-top:4px">' + MP.esc(t.project_name) + '</div>' +
+        '<div class="sub" style="margin-top:2px">' + lines.length + ' 项 · ' +
+        MP.esc(lines.map(function (l) { return l.code; }).join('、')) + '</div>' +
+        '<div class="row between" style="margin-top:6px"><span class="sub">' +
+        MP.esc(t.operator_name || '—') + '</span><span class="sub num">' +
+        MP.fmtTime(t.issued_at || t.created_at) + '</span></div></div>';
+    }).join('') + MP.pager('tasks', pg.page, items.length, 10);
+  }
+  MP.pagers.tasks = renderTasks;
 
   MP.routes.task = {
     render: function () {
@@ -1715,6 +1802,7 @@
       return MP.shellBack('统计分析', '<div id="stats-body">' + MP.loadingBlock() + '</div>');
     },
     mount: function () {
+      MP.ui.stats = 1;
       var body = document.getElementById('stats-body');
       Promise.all([MP.api('/api/stats'), MP.api('/api/standards')]).then(function (arr) {
         MP.data.stats = { data: arr[0], items: (arr[1].items || []), tab: 'stock' };
@@ -1746,7 +1834,7 @@
           sub: '安全库存 ' + MP.fmtQty(x.min_stock) + ' ' + x.unit
         };
       });
-      return statsKpis(s) + statsTabs(tabs, st.tab) + bars(items, maxStock);
+      return statsKpis(s) + statsTabs(tabs, st.tab) + statsBars(items, maxStock);
     }
     if (st.tab === 'usage') {
       var cons = s.consumption || [];
@@ -1759,7 +1847,7 @@
         };
       });
       return statsKpis(s) + statsTabs(tabs, st.tab) +
-        bars(items, maxUse, '近 30 天没有领用或回库记录');
+        statsBars(items, maxUse, '近 30 天没有领用或回库记录');
     }
     if (st.tab === 'expire') {
       var exp = s.expiring_batches || [];
@@ -1772,7 +1860,7 @@
         };
       });
       return statsKpis(s) + statsTabs(tabs, st.tab) +
-        bars(items, maxExp, '暂无临期批次');
+        statsBars(items, maxExp, '暂无临期批次');
     }
     var pur = s.purchase_suggestions || [];
     var maxPur = 0;
@@ -1783,7 +1871,7 @@
         sub: '可用 ' + MP.fmtQty(x.available_qty) + ' / 安全 ' + MP.fmtQty(x.min_stock) + ' · ' + x.reason
       };
     });
-    return statsKpis(s) + statsTabs(tabs, st.tab) + bars(items, maxPur, '暂无采购建议');
+    return statsKpis(s) + statsTabs(tabs, st.tab) + statsBars(items, maxPur, '暂无采购建议');
   }
 
   function statsKpis(s) {
@@ -1823,6 +1911,18 @@
     }).join('') + '</div>';
   }
 
+  function statsBars(items, max, emptyText) {
+    var pg = MP.pageSlice(items, MP.ui.stats, 10);
+    return bars(pg.items, max, emptyText) + MP.pager('stats', pg.page, items.length, 10);
+  }
+  MP.pagers.stats = function () {
+    var body = document.getElementById('stats-body');
+    if (body) {
+      body.innerHTML = statsBody();
+      bindStats();
+    }
+  };
+
   function bindStats() {
     var body = document.getElementById('stats-body');
     if (!body) return;
@@ -1831,6 +1931,7 @@
   MP.actions['stat-tab'] = function (el) {
     if (!MP.data.stats) return;
     MP.data.stats.tab = el.getAttribute('data-k');
+    MP.ui.stats = 1;
     var body = document.getElementById('stats-body');
     if (body) {
       body.innerHTML = statsBody();

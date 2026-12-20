@@ -848,15 +848,24 @@
         '<div id="alerts-body">' + MP.loadingBlock() + '</div>');
     },
     mount: function (route) {
+      MP.ui.alerts = 1;
       var body = document.getElementById('alerts-body');
       var tab = route.query.type || 'ALL';
       MP.api('/api/alerts?type=' + encodeURIComponent(tab) + '&status=ACTIVE').then(function (d) {
-        body.innerHTML = alertsBody(d, tab);
+        MP.data.alerts = { d: d, tab: tab };
+        renderAlerts();
       }).catch(function (err) {
         body.innerHTML = MP.errorBlock(err.message);
       });
     }
   };
+
+  function renderAlerts() {
+    var body = document.getElementById('alerts-body');
+    if (!body || !MP.data.alerts) return;
+    body.innerHTML = alertsBody(MP.data.alerts.d, MP.data.alerts.tab);
+  }
+  MP.pagers.alerts = renderAlerts;
 
   function alertsBody(d, tab) {
     var c = d.counts || {};
@@ -864,7 +873,9 @@
       { k: 'ALL', t: '全部' }, { k: 'EXPIRED', t: '已过期' }, { k: 'EXPIRING', t: '临期' },
       { k: 'LOW_STOCK', t: '低库存' }, { k: 'EQUIPMENT', t: '设备' }
     ];
-    var items = (d.items || []).map(function (a) {
+    var all = d.items || [];
+    var pg = MP.pageSlice(all, MP.ui.alerts, 10);
+    var items = pg.items.map(function (a) {
       var t = a.target || {};
       var line = '';
       if (a.target_type === 'BATCH') {
@@ -895,7 +906,9 @@
       '<div class="chips">' + tabs.map(function (t) {
         return '<div class="chip ' + (tab === t.k ? 'on' : '') + '" data-act="alert-tab" data-k="' + t.k + '">' + t.t + '</div>';
       }).join('') + '</div>' +
-      (items || '<div class="card">' + MP.emptyBlock('当前没有该类型的有效预警', '✓') + '</div>');
+      (items.length
+        ? items + MP.pager('alerts', pg.page, all.length, 10)
+        : '<div class="card">' + MP.emptyBlock('当前没有该类型的有效预警', '✓') + '</div>');
   }
 
   MP.actions['alert-tab'] = function (el) {

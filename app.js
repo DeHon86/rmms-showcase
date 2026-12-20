@@ -564,7 +564,13 @@
         ' · ' + MP.fmtTime(x.created_at) + '</div></div></div>';
     }).join('');
 
-    return '<div class="kpi-grid">' +
+    return '<div class="card mt"><div class="section-title">快捷操作</div><div class="quick-grid">' +
+      quick.map(function (q) {
+        return '<div class="quick" data-nav="' + q.nav + '">' +
+          '<div class="quick-ic ' + q.tone + '">' + q.ic + '</div>' +
+          '<div class="quick-tx">' + q.tx + '</div></div>';
+      }).join('') + '</div></div>' +
+      '<div class="kpi-grid mt">' +
       kpi('已过期批次', c.expired, '条', '#/alerts?type=EXPIRED') +
       kpi('临期批次', c.expiring, '条', '#/alerts?type=EXPIRING') +
       kpi('低库存标准物质', c.low_stock, '条', '#/alerts?type=LOW_STOCK') +
@@ -586,12 +592,6 @@
           '<span class="badge danger">×' + d.urge_notice_total + '</span></div>' +
           '<div class="sub" style="margin-top:8px">点击查看并按物质标记处理</div></div>'
         : '') +
-      '<div class="card mt"><div class="section-title">快捷操作</div><div class="quick-grid">' +
-      quick.map(function (q) {
-        return '<div class="quick" data-nav="' + q.nav + '">' +
-          '<div class="quick-ic ' + q.tone + '">' + q.ic + '</div>' +
-          '<div class="quick-tx">' + q.tx + '</div></div>';
-      }).join('') + '</div></div>' +
       '<div class="card mt"><div class="card-head"><div class="section-title">近期预警</div>' +
       '<span class="link" data-nav="#/alerts">查看全部 ›</span></div>' +
       (alerts || MP.emptyBlock('当前没有需要处理的预警', '✓')) + '</div>' +
